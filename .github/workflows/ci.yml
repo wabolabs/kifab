@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: ci
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  # Fast lane: lint + pure-Python unit tests, no KiCad needed.
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: pytest -q -k "not test_e2e"
+
+  # Full lane: end-to-end sample-board build (ERC/DRC + freerouting) in the
+  # KiCad container. This is the gate the image is built to pass.
+  e2e:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/kboran/kifab-ci:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --break-system-packages -e ".[dev]"
+      - name: build sample board end-to-end
+        env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
+        run: pytest -q tests/test_e2e.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sample-gerbers
+          path: tests/sample_board/build/fabrication/**
+          if-no-files-found: ignore

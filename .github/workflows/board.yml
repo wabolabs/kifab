@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Reusable workflow: regenerate a board with kifab and gate on ERC + DRC.
+#
+# A board repo calls this with ~10 lines:
+#
+#   jobs:
+#     build:
+#       uses: kboran/kifab/.github/workflows/board.yml@v0.1.0
+#       with:
+#         board: hardware/kicad/kifab_board.py
+#         kifab-ref: v0.1.0
+#
+# Runs in the kifab CI container (KiCad 9 + freerouting), regenerates the board,
+# fails on any ERC/DRC violation, and uploads the fabrication outputs.
+name: kifab-board
+
+on:
+  workflow_call:
+    inputs:
+      board:
+        description: "Path to the repo's kifab_board.py (exposes pipeline())."
+        required: true
+        type: string
+      kifab-ref:
+        description: "kifab git ref to install (tag/branch/sha)."
+        required: false
+        default: "v0.1.0"
+        type: string
+      fab-path:
+        description: "Glob of fabrication outputs to upload as an artifact."
+        required: false
+        default: "fabrication/**"
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/kboran/kifab-ci:latest
+    env:
+      PYTHONPATH: /usr/lib/python3/dist-packages
+    steps:
+      - uses: actions/checkout@v4
+      - name: install kifab
+        run: pip install --break-system-packages "kifab[fab] @ git+https://github.com/kboran/kifab@${{ inputs.kifab-ref }}"
+      - name: build + gate on ERC/DRC
+        run: kifab build --board "${{ inputs.board }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gerbers
+          path: ${{ inputs.fab-path }}
+          if-no-files-found: warn

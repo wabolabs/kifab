@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kifab"
+version = "0.1.0"
+description = "Code-to-PCB pipeline: declarative KiCad schematic/board generation, freerouting, DRC and fabrication output."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Kyle Boran", email = "kyle@boran.name" }]
+keywords = ["kicad", "pcb", "eda", "freerouting", "hardware", "gerber"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+]
+# Note: `pcbnew` (GPL-3.0-or-later) and `kicad-cli` ship with KiCad and are NOT
+# pip-installable — they are system dependencies. `freerouting` is invoked as a
+# subprocess. The pip deps below are the OSS pieces kifab links directly.
+dependencies = [
+    "kiutils>=1.4.8",
+    "kicad-skip>=0.2.5",
+]
+
+[project.optional-dependencies]
+fab = ["kikit>=1.5"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.urls]
+Homepage = "https://github.com/kboran/kifab"
+Source = "https://github.com/kboran/kifab"
+
+[project.scripts]
+kifab = "kifab.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kifab"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
