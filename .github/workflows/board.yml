@@ -5,7 +5,7 @@
 #
 #   jobs:
 #     build:
-#       uses: kboran/kifab/.github/workflows/board.yml@v0.1.0
+#       uses: wabolabs/kifab/.github/workflows/board.yml@v0.1.0
 #       with:
 #         board: hardware/kicad/kifab_board.py
 #         kifab-ref: v0.1.0
@@ -36,13 +36,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/kboran/kifab-ci:latest
+      image: ghcr.io/wabolabs/kifab-ci:latest
     env:
       PYTHONPATH: /usr/lib/python3/dist-packages
     steps:
       - uses: actions/checkout@v4
       - name: install kifab
-        run: pip install --break-system-packages "kifab[fab] @ git+https://github.com/kboran/kifab@${{ inputs.kifab-ref }}"
+        run: pip install --break-system-packages "kifab[fab] @ git+https://github.com/wabolabs/kifab@${{ inputs.kifab-ref }}"
       - name: build + gate on ERC/DRC
         run: kifab build --board "${{ inputs.board }}"
       - uses: actions/upload-artifact@v4

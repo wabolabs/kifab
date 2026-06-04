@@ -48,9 +48,9 @@ These are **not** pip-installable and must be on the host:
 ## Install
 
 ```sh
-uv add "kifab @ git+https://github.com/kboran/kifab@v0.1.0"
+uv add "kifab @ git+https://github.com/wabolabs/kifab@v0.1.0"
 # or
-pip install "kifab[fab] @ git+https://github.com/kboran/kifab@v0.1.0"
+pip install "kifab[fab] @ git+https://github.com/wabolabs/kifab@v0.1.0"
 ```
 
 ## Usage

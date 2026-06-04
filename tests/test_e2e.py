@@ -57,7 +57,10 @@ def test_sample_board_builds_clean(tmp_path):
     ok = pl.build()
     assert ok, "pipeline reported ERC/DRC failures"
 
-    gerbers = cfg.fab_dir / "gerbers"
-    assert (gerbers / "sample-F_Cu.gtl").exists()
-    assert (gerbers / "sample-Edge_Cuts.gm1").exists()
+    # Backend-agnostic: a top-copper gerber + an edge-cuts layer exist somewhere
+    # under the fab dir (kicad-cli names F_Cu/Edge_Cuts; KiKit names CuTop/EdgeCuts).
+    top_cu = list(cfg.fab_dir.glob("**/*Cu*Top*.g*")) + list(cfg.fab_dir.glob("**/*F_Cu*.g*"))
+    edge = list(cfg.fab_dir.glob("**/*Edge*Cuts*.g*")) + list(cfg.fab_dir.glob("**/*EdgeCuts*.g*"))
+    assert top_cu, "no top-copper gerber produced"
+    assert edge, "no edge-cuts gerber produced"
     assert (cfg.fab_dir / "sample-cpl.csv").exists()

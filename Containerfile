@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # kifab CI image: KiCad 9 (kicad-cli + pcbnew) + freerouting + JRE + kifab.
-# Build:  podman build -t ghcr.io/kboran/kifab-ci:latest -f Containerfile .
+# Build:  podman build -t ghcr.io/wabolabs/kifab-ci:latest -f Containerfile .
 # Used by both kifab's own CI and the reusable board workflow so local and CI
 # builds are byte-reproducible.
 FROM ubuntu:24.04

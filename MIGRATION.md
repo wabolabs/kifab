@@ -22,7 +22,7 @@ hardware/kicad/
   sheet_specs/*.py        # declarative sheets (import kifab.sch)  [hierarchical boards]
   symbols/  *.pretty/     # project-local libs only
 pyproject.toml            # depends on a pinned kifab
-.github/workflows/board.yml  # 10 lines calling kboran/kifab board.yml
+.github/workflows/board.yml  # 10 lines calling wabolabs/kifab board.yml
 ```
 
 `tests/sample_board/kifab_board.py` in this repo is the canonical template.
@@ -30,7 +30,7 @@ pyproject.toml            # depends on a pinned kifab
 ## Steps
 
 1. **Add the dependency.** Pin kifab in the board repo's `pyproject.toml`:
-   `kifab[fab] @ git+https://github.com/kboran/kifab@v0.1.0`.
+   `kifab[fab] @ git+https://github.com/wabolabs/kifab@v0.1.0`.
 
 2. **Write `kifab_board.py`.** Port the board's constants into a `BoardConfig`
    (size, `StackupPreset`, `netclasses`, `zone`, paths, `project_symbol_libs`,
@@ -66,7 +66,7 @@ pyproject.toml            # depends on a pinned kifab
    ```yaml
    jobs:
      build:
-       uses: kboran/kifab/.github/workflows/board.yml@v0.1.0
+       uses: wabolabs/kifab/.github/workflows/board.yml@v0.1.0
        with:
          board: hardware/kicad/kifab_board.py
    ```

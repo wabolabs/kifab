@@ -57,8 +57,9 @@ class FreeroutingConfig:
 
 @dataclass
 class FabConfig:
-    preset: str = "jlcpcb"     # fab-house preset (KiKit naming once swapped in)
-    gerber_layers: tuple[str, ...] = ()   # empty -> derive from stackup copper + tech layers
+    preset: str = "jlcpcb"     # fab-house preset; KiKit subcommand name (jlcpcb, pcbway, ...)
+    backend: str = "auto"      # "auto" (KiKit if importable, else kicad-cli) | "kikit" | "kicad-cli"
+    gerber_layers: tuple[str, ...] = ()   # kicad-cli backend only; empty -> stackup copper + tech
     no_x2: bool = True         # JLCPCB wants classic RS-274X
 
 

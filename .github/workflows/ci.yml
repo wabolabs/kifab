@@ -24,7 +24,7 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/kboran/kifab-ci:latest
+      image: ghcr.io/wabolabs/kifab-ci:latest
     steps:
       - uses: actions/checkout@v4
       - run: pip install --break-system-packages -e ".[dev]"

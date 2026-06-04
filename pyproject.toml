@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
-authors = [{ name = "Kyle Boran", email = "kyle@boran.name" }]
+authors = [{ name = "Wabo Labs" }]
 keywords = ["kicad", "pcb", "eda", "freerouting", "hardware", "gerber"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -32,8 +32,8 @@ fab = ["kikit>=1.5"]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.urls]
-Homepage = "https://github.com/kboran/kifab"
-Source = "https://github.com/kboran/kifab"
+Homepage = "https://github.com/wabolabs/kifab"
+Source = "https://github.com/wabolabs/kifab"
 
 [project.scripts]
 kifab = "kifab.cli:main"
