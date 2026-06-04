@@ -4,7 +4,7 @@
 Usage:
     kifab <stage> [--board MODULE]
 
-Stages: sch | board | route | verify | fab | build
+Stages: prepare | route | verify | fab | build
 
 The board repo supplies a module exposing `pipeline() -> kifab.Pipeline`. It is
 located via, in order: `--board MODULE`, the `$KIFAB_BOARD` env var, or a
@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .pipeline import Pipeline
 
-STAGES = ("sch", "board", "route", "verify", "fab", "build")
+STAGES = ("prepare", "route", "verify", "fab", "build")
 
 
 def _load_pipeline(spec: str | None) -> Pipeline:

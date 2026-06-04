@@ -1,0 +1,12 @@
+# atopile project config for the kifab atopile-frontend sample.
+# NOTE: atopile's ato.yaml schema and standard-library import paths shift between
+# releases. This targets the 0.12.x line; adjust `requires-atopile` / imports for
+# your installed atopile. The kifab side does not care which version produced the
+# board — it only ingests layouts/<target>/<target>.kicad_pcb.
+requires-atopile: ">=0.12,<0.13"
+
+builds:
+  default:
+    entry: main.ato:Blinky
+
+dependencies: []

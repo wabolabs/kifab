@@ -1,10 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Pipeline orchestrator — wires the steps a board repo configures.
+"""Pipeline orchestrator — wires the stages a board repo configures.
 
-A board repo provides a module exposing `pipeline() -> Pipeline`, supplying its
-`BoardConfig`, a `build_schematic` callback (declarative sheets + root), a
-`PlacementPlan`, and the critical `Route`s. The CLI loads that module and calls
-the requested stage(s).
+A board repo provides a module exposing `pipeline() -> Pipeline` with its
+`BoardConfig`, an optional `build_schematic` callback (kifab frontend), a
+`PlacementPlan`, and the critical `Route`s. The capture frontend is selected
+from `cfg.atopile`: set -> atopile, unset -> kifab declarative sheets.
+
+Stages: prepare -> route -> verify -> fab (build = all four).
+  prepare : frontend produces a populated board (+ kifab geometry), then the
+            PlacementPlan is applied (if any).
+  route   : critical pre-routes -> freerouting -> gap-fill + GND pour.
+  verify  : ERC (kifab frontend only) + DRC, structured for CI gating.
+  fab     : gerbers / drill / pick-and-place (KiKit or kicad-cli).
 """
 
 from __future__ import annotations
@@ -18,28 +25,28 @@ from .config import BoardConfig
 @dataclass
 class Pipeline:
     cfg: BoardConfig
-    build_schematic: Callable[[BoardConfig], None] | None = None
+    build_schematic: Callable[[BoardConfig], None] | None = None  # kifab frontend only
     plan: "object | None" = None          # kifab.board.placement.PlacementPlan
-    routes: list = field(default_factory=list)  # list[kifab.board.route_critical.Route]
+    routes: list = field(default_factory=list)  # list[route_critical.Route]
+    frontend: "object | None" = None      # resolved lazily from cfg.atopile
+
+    def _frontend(self):
+        if self.frontend is None:
+            from .frontend import for_config
+            self.frontend = for_config(self.cfg, self.build_schematic)
+        return self.frontend
 
     # ---- stages ----------------------------------------------------------
 
-    def sch(self) -> None:
-        if self.build_schematic is None:
-            raise RuntimeError("pipeline has no build_schematic callback")
-        self.build_schematic(self.cfg)
-        from .verify import run_erc
-        r = run_erc(self.cfg)
-        print(f"[sch] ERC: {r.violations} violations -> {r.report}")
-
-    def board(self) -> None:
-        from .board import init, populate
-        init.write(self.cfg)
-        res = populate.populate(self.cfg, self.plan)
-        print(f"[board] placed {res['placed']} footprints; "
-              f"{len(res['skipped'])} skipped, {len(res['missing_refs'])} missing sheet")
-        for s in res["skipped"]:
-            print(f"        SKIP {s}")
+    def prepare(self) -> None:
+        fe = self._frontend()
+        fe.prepare(self.cfg)
+        msg = f"[prepare] populated board via '{fe.name}' frontend"
+        if self.plan is not None:
+            from .board.placement import place
+            res = place(self.cfg, self.plan)
+            msg += f"; placed {res['placed']} footprints across {len(res['sheets'])} sheet(s)"
+        print(msg)
 
     def route(self) -> None:
         from .board import finish, route_auto, route_critical
@@ -54,14 +61,15 @@ class Pipeline:
         print(f"[route] GND pour: {summary}")
 
     def verify(self) -> bool:
-        from .verify import run_drc, run_erc
-        erc = run_erc(self.cfg)
+        from .verify import run_drc
+        erc = self._frontend().erc(self.cfg)
         drc = run_drc(self.cfg)
-        print(f"[verify] ERC {erc.violations} violations | "
+        erc_str = "n/a (atopile compile-time)" if erc is None else f"{erc.violations} violations"
+        print(f"[verify] ERC {erc_str} | "
               f"DRC {drc.violations} violations, {drc.unconnected} unconnected")
         for d in drc.details[:10]:
             print(f"         DRC: {d}")
-        return erc.ok and drc.ok
+        return (erc is None or erc.ok) and drc.ok
 
     def fab(self) -> None:
         from .fab import export_all
@@ -69,8 +77,7 @@ class Pipeline:
         print(f"[fab] gerbers -> {out['gerbers']} | cpl -> {out['cpl']}")
 
     def build(self) -> bool:
-        self.sch()
-        self.board()
+        self.prepare()
         self.route()
         ok = self.verify()
         self.fab()

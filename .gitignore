@@ -12,3 +12,7 @@ venv/
 *.dsn
 *.ses
 /tests/sample_board/build/
+/tests/sample_atopile/build/
+# atopile artifacts
+/tests/sample_atopile/.ato/
+/tests/sample_atopile/layouts/

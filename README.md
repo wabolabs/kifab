@@ -32,9 +32,31 @@ freerouting glue + post-route finishing (gap-fill, GND via-grid, island bonding)
 | Headless KiCad ops (ERC, netlist, gerbers) | `kicad-cli` |
 | Autorouting | `freerouting` |
 
-If you'd rather author circuits in a dedicated HDL, [atopile](https://atopile.io),
-[SKiDL](https://github.com/devbisme/skidl) and [tscircuit](https://tscircuit.com) are
-worth a look — `kifab` keeps its spec format export-friendly as a future escape hatch.
+## Frontends — kifab sheets or atopile
+
+The *capture* step (circuit → populated KiCad board) is pluggable. Everything
+downstream — placement, freerouting, copper pour/finishing, the DRC gate, fab export —
+is the same regardless of how the board was captured.
+
+| Frontend | Capture | When |
+| --- | --- | --- |
+| **kifab** (default) | Declarative Python sheet specs → reviewable `.kicad_sch` → netlist | You want a real KiCad schematic and ERC, no extra toolchain |
+| **[atopile](https://atopile.io)** | `.ato` DSL → `ato build` → populated `.kicad_pcb` + BOM | You want atopile's typed modules, validation, and package reuse |
+
+With the atopile frontend, **atopile owns capture** (types, validation, footprint
+selection, BOM) and **kifab owns layout automation** (placement, autorouting, pour,
+DRC gate, fab) — the two things atopile leaves to the KiCad GUI. Select it by setting
+`BoardConfig(atopile=AtopileConfig(project_dir=..., target="default"))`; kifab runs
+`ato build`, ingests `layouts/<target>/<target>.kicad_pcb`, and stamps its own
+outline/stackup/net classes. See [`tests/sample_atopile`](tests/sample_atopile).
+
+> **Note:** kifab calls `ato` as a *subprocess*, so atopile lives in its own Python
+> environment — which is necessary because current atopile needs Python 3.14 while
+> KiCad's `pcbnew` is tied to its own (3.13) Python. Put `ato` on `PATH`; the two
+> interpreters never have to meet.
+
+For other code-first EDA, [SKiDL](https://github.com/devbisme/skidl) and
+[tscircuit](https://tscircuit.com) are also worth a look.
 
 ## System requirements
 
@@ -55,19 +77,19 @@ pip install "kifab[fab] @ git+https://github.com/wabolabs/kifab@v0.1.0"
 
 ## Usage
 
-A board repo provides declarative sheet specs plus a `BoardConfig`, then drives the
-pipeline:
+A board repo provides a `BoardConfig` plus a capture frontend (kifab sheet specs or
+atopile) and drives the pipeline:
 
 ```sh
-kifab sch      # declarative sheets -> .kicad_sch (+ ERC)
-kifab board    # init board, import netlist, apply placement
+kifab prepare  # frontend -> populated board (+ kifab geometry), then placement
 kifab route    # critical pre-routes -> freerouting -> finish (pour/gap-fill)
-kifab verify   # ERC + DRC, structured result for CI gating
+kifab verify   # ERC (kifab frontend) + DRC, structured result for CI gating
 kifab fab      # gerbers / drill / pick-and-place
 kifab build    # all of the above
 ```
 
-See [`tests/sample_board`](tests/sample_board) for a minimal end-to-end example.
+See [`tests/sample_board`](tests/sample_board) (kifab frontend) and
+[`tests/sample_atopile`](tests/sample_atopile) (atopile frontend) for end-to-end examples.
 
 ## License
 

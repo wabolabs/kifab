@@ -20,7 +20,7 @@ from pathlib import Path
 
 from ..config import BoardConfig
 from ..sexp import Sym, parse
-from .placement import PlacementPlan, export_netlist, parse_ref_to_sheet
+from .placement import export_netlist, parse_ref_to_sheet
 
 STOCK_FP_DIR = Path("/usr/share/kicad/footprints")
 
@@ -72,19 +72,20 @@ def _pin_net_map(root: Sym) -> dict[tuple[str, str], str]:
     return pin_to_net
 
 
-def populate(cfg: BoardConfig, plan: PlacementPlan | None = None) -> dict:
-    """Load footprints from the schematic netlist into cfg.pcb_path.
+def populate(cfg: BoardConfig) -> dict:
+    """Load footprints from the schematic netlist into cfg.pcb_path and bind nets.
 
-    Places each part per `plan` (if given) — overrides, then sheet-zone tiling,
-    flipping to the back when the plan layer is B.Cu — and binds pads to nets.
-    Returns {placed, skipped, missing_refs}.
+    Loads each component's footprint at the origin and connects its pads to the
+    netlist nets. Placement is a separate, frontend-agnostic step
+    (`placement.place`) so atopile-sourced boards share it. Returns
+    {placed, skipped}.
     """
     import pcbnew
 
     net_path = export_netlist(cfg)
     root = parse(net_path.read_text())
     pin_to_net = _pin_net_map(root)
-    ref_to_sheet = parse_ref_to_sheet(net_path) if plan else {}
+    ref_to_sheet = parse_ref_to_sheet(net_path)
 
     comps_node = root.find("components")
     comps: list[tuple[str, str]] = []
@@ -102,10 +103,8 @@ def populate(cfg: BoardConfig, plan: PlacementPlan | None = None) -> dict:
         if board.FindNet(name) is None:
             board.Add(pcbnew.NETINFO_ITEM(board, name))
 
-    sheet_index: dict[str, int] = {}
     placed = 0
     skipped: list[str] = []
-    missing: list[str] = []
     for ref, fp_id in comps:
         res = _resolve_fp(cfg, fp_id)
         if res is None:
@@ -117,21 +116,11 @@ def populate(cfg: BoardConfig, plan: PlacementPlan | None = None) -> dict:
             skipped.append(f"{ref}: FootprintLoad returned None for {fp_id}")
             continue
         fp.SetReference(ref)
-
-        layer = "F.Cu"
-        if plan is not None:
-            sheet = ref_to_sheet.get(ref)
-            if sheet is None and ref in plan.overrides:
-                sheet = None
-            elif sheet is None:
-                missing.append(ref)
-            idx = sheet_index.get(sheet or "", 0)
-            sheet_index[sheet or ""] = idx + 1
-            x, y, rot, layer = plan.placement_for(ref, sheet, idx)
-            fp.SetPosition(pcbnew.VECTOR2I_MM(x, y))
-            if rot:
-                fp.SetOrientationDegrees(rot)
-
+        # Stamp the schematic sheet so the frontend-agnostic placement step can
+        # read it off the board (atopile sets its own Sheetname).
+        sheet = ref_to_sheet.get(ref, "")
+        if sheet and hasattr(fp, "SetSheetname"):
+            fp.SetSheetname(sheet)
         for pad in fp.Pads():
             nn = pin_to_net.get((ref, pad.GetNumber()))
             if nn:
@@ -139,9 +128,7 @@ def populate(cfg: BoardConfig, plan: PlacementPlan | None = None) -> dict:
                 if net is not None:
                     pad.SetNet(net)
         board.Add(fp)
-        if layer == "B.Cu":
-            fp.Flip(fp.GetPosition(), False)  # mirror to back AFTER Add
         placed += 1
 
     board.Save(str(cfg.pcb_path))
-    return {"placed": placed, "skipped": skipped, "missing_refs": missing}
+    return {"placed": placed, "skipped": skipped}

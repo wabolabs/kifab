@@ -37,12 +37,14 @@ def config() -> BoardConfig:
         board_w=20.0,
         board_h=15.0,
         stackup=StackupPreset.TWO_LAYER_1MM6,
-        # NOTE: freerouting routes at its own default width unless fed a rules
-        # file, so keep Default's min width at/below what it produces (0.2 mm)
-        # until kifab propagates netclass widths into the DSN (v0.1 follow-up).
+        # NOTE: freerouting routes at its own default width/clearance (it doesn't
+        # see kifab's netclass via the DSN), so keep the DRC mins at/below what it
+        # reliably produces — 0.2 mm track, 0.15 mm clearance — until kifab feeds
+        # netclass rules into the DSN. 0.15 mm clearance is well within fab limits
+        # and avoids a ~25% freerouting-nondeterminism flake right at the 0.2 line.
         netclasses=(
-            NetClass("Default", clearance=0.2, track_width=0.2),
-            NetClass("POWER", clearance=0.2, track_width=0.5, nets=("+5V", "GND")),
+            NetClass("Default", clearance=0.15, track_width=0.2),
+            NetClass("POWER", clearance=0.15, track_width=0.5, nets=("+5V", "GND")),
         ),
         repo_root=HERE,
         sch_path=HERE / "build/sample.kicad_sch",
@@ -54,7 +56,7 @@ def config() -> BoardConfig:
         # back to whatever the resolver finds on PATH / $KIFAB_FREEROUTING_JAR.
         freerouting=FreeroutingConfig(
             jar=Path("/opt/freerouting.jar") if Path("/opt/freerouting.jar").exists() else None,
-            passes=5,
+            passes=12,
         ),
     )
 

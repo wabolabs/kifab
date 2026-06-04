@@ -149,6 +149,40 @@ def _set_layer(fp: Sym, layer: str) -> None:
             return
 
 
+def place(cfg: BoardConfig, plan: PlacementPlan) -> dict:
+    """Position/rotate/flip every footprint on cfg.pcb_path per `plan` (pcbnew).
+
+    Frontend-agnostic: reads each footprint's reference + sheet name directly off
+    the board (KiCad footprints carry a `Sheetname` set by both kifab's populate
+    and atopile), so no schematic netlist is needed. Parts destined for the back
+    are flipped (pads mirrored), which the sexp-only `apply_plan` cannot do.
+    """
+    import pcbnew
+
+    board = pcbnew.LoadBoard(str(cfg.pcb_path))
+    sheet_index: dict[str, int] = {}
+    placed = 0
+    for fp in board.GetFootprints():
+        ref = fp.GetReference()
+        if not ref or ref.startswith("#"):
+            continue
+        try:
+            sheet = fp.GetSheetname() or ""
+        except AttributeError:
+            sheet = ""
+        idx = sheet_index.get(sheet, 0)
+        sheet_index[sheet] = idx + 1
+        x, y, rot, layer = plan.placement_for(ref, sheet or None, idx)
+        fp.SetPosition(pcbnew.VECTOR2I_MM(x, y))
+        fp.SetOrientationDegrees(rot)
+        want_back = layer == "B.Cu"
+        if fp.IsFlipped() != want_back:
+            fp.Flip(fp.GetPosition(), False)
+        placed += 1
+    board.Save(str(cfg.pcb_path))
+    return {"placed": placed, "sheets": sheet_index}
+
+
 def apply_plan(cfg: BoardConfig, plan: PlacementPlan) -> tuple[int, int, list[str]]:
     """Apply `plan` to cfg.pcb_path. Returns (placed, parked, missing_refs)."""
     ref_to_sheet = parse_ref_to_sheet(export_netlist(cfg))
