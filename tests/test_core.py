@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from kifab import BoardConfig, NetClass, StackupPreset
+from kifab import AtopileConfig, BoardConfig, NetClass, StackupPreset
 from kifab.board import init, placement, route_critical
+from kifab.frontend import AtopileFrontend, KifabFrontend, for_config
 from kifab.sexp import Bare, S, dump, parse
 
 
@@ -144,3 +145,73 @@ def test_route_critical_reports_unknown_net(tmp_path: Path):
     routes = [route_critical.Route("x", "NOPE", [(0, 0), (1, 1)], width=0.2)]
     n, unknown = route_critical.apply_routes(cfg, routes)
     assert n == 0 and unknown == ["NOPE"]
+
+
+# ---- frontend selection --------------------------------------------------
+
+
+def test_frontend_selection(tmp_path: Path):
+    kifab_cfg = BoardConfig(project="d", project_name="d", root_uuid="u", repo_root=tmp_path)
+    assert isinstance(for_config(kifab_cfg, build_schematic=lambda c: None), KifabFrontend)
+
+    ato_cfg = BoardConfig(project="d", project_name="d", root_uuid="u", repo_root=tmp_path,
+                          atopile=AtopileConfig(project_dir=tmp_path))
+    fe = for_config(ato_cfg)
+    assert isinstance(fe, AtopileFrontend)
+    assert fe.erc(ato_cfg) is None  # atopile validates at compile time
+
+
+# ---- atopile geometry stamping (apply_setup, pure sexp) ------------------
+
+# A bare "atopile-style" populated board: footprints + nets + a wrong outline
+# + minimal setup, and NO kifab geometry. apply_setup must overwrite geometry
+# while preserving footprints + nets.
+_ATOPILE_PCB = """(kicad_pcb
+\t(version 20241229)
+\t(generator "atopile")
+\t(general (thickness 1.0))
+\t(paper "A4")
+\t(layers (0 "F.Cu" signal) (31 "B.Cu" signal))
+\t(setup (pad_to_mask_clearance 0))
+\t(net 0 "")
+\t(net 1 "vcc")
+\t(net 2 "gnd")
+\t(gr_line (start 0 0) (end 5 0) (stroke (width 0.1) (type default)) (layer "Edge.Cuts") (uuid old))
+\t(footprint "Resistor_SMD:R_0603_1608Metric" (layer "F.Cu") (uuid r1)
+\t\t(property "Reference" "R1" (at 0 0 0))
+\t\t(pad "1" smd roundrect (at -0.8 0) (size 0.9 0.95) (layers "F.Cu") (net 1 "vcc"))
+\t\t(pad "2" smd roundrect (at 0.8 0) (size 0.9 0.95) (layers "F.Cu") (net 2 "gnd"))
+\t)
+)
+"""
+
+
+def test_apply_setup_stamps_geometry_preserves_components(tmp_path: Path):
+    pcb = tmp_path / "ato.kicad_pcb"
+    pcb.write_text(_ATOPILE_PCB)
+    cfg = BoardConfig(
+        project="ato", project_name="ato", root_uuid="u", repo_root=tmp_path,
+        pcb_path=pcb, board_w=30, board_h=20,
+        netclasses=(NetClass("Default"), NetClass("POWER", track_width=0.5, nets=("vcc",))),
+    )
+    init.apply_setup(cfg)
+
+    root = parse(pcb.read_text())
+    # kifab layers stamped (full standard set, copper F/B)
+    layers = root.find("layers")
+    copper = {str(c.children[0]) for c in layers.children
+              if c.children and str(c.children[0]).endswith(".Cu")}
+    assert copper == {"F.Cu", "B.Cu"}
+    # outline replaced: exactly kifab's 4 edges, old 1-segment outline gone
+    edges = [c for c in root.children if c.head == "gr_line"]
+    assert len(edges) == 4
+    xs = {c.find("end").children[0] for c in edges} | {c.find("start").children[0] for c in edges}
+    assert 30 in xs  # board_w used
+    # components + nets preserved
+    fps = [c for c in root.children if c.head == "footprint"]
+    assert len(fps) == 1
+    assert {str(c.children[1]) for c in root.find_all("net")} >= {"vcc", "gnd"}
+    # .kicad_pro netclasses written
+    import json
+    pro = json.loads(pcb.with_suffix(".kicad_pro").read_text())
+    assert {c["name"] for c in pro["net_settings"]["classes"]} == {"Default", "POWER"}

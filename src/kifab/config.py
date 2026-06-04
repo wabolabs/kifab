@@ -64,6 +64,24 @@ class FabConfig:
 
 
 @dataclass
+class AtopileConfig:
+    """Use atopile as the capture frontend instead of kifab's sheet specs.
+
+    kifab runs `ato build -b <target>` in `project_dir`, ingests the populated
+    `layouts/<target>/<target>.kicad_pcb`, then stamps geometry + runs its own
+    placement/routing/finish/fab. atopile owns capture + footprints + BOM.
+    """
+
+    project_dir: Path                 # dir containing ato.yaml
+    target: str = "default"           # ato build target (-b)
+    ato_bin: str = "ato"              # atopile CLI on PATH
+    build_args: tuple[str, ...] = ()  # extra args appended to `ato build`
+
+    def __post_init__(self) -> None:
+        self.project_dir = Path(self.project_dir)
+
+
+@dataclass
 class ZoneConfig:
     """Copper-pour / thermal-relief + GND-stitch + gap-fill parameters.
 
@@ -121,6 +139,8 @@ class BoardConfig:
     # Tooling ---------------------------------------------------------------
     freerouting: FreeroutingConfig = field(default_factory=FreeroutingConfig)
     fab: FabConfig = field(default_factory=FabConfig)
+    # Capture frontend: None -> kifab declarative sheets; set -> atopile.
+    atopile: "AtopileConfig | None" = None
 
     # Paths -----------------------------------------------------------------
     repo_root: Path = field(default_factory=Path.cwd)

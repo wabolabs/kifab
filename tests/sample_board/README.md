@@ -8,8 +8,7 @@ so it builds anywhere KiCad 9 + freerouting are installed.
 # from this directory, with kifab installed and KiCad 9 + freerouting present:
 kifab build --board kifab_board.py
 # or stage-by-stage:
-kifab sch --board kifab_board.py
-kifab board --board kifab_board.py
+kifab prepare --board kifab_board.py   # sheets -> .kicad_sch -> populated board + placement
 kifab route --board kifab_board.py
 kifab verify --board kifab_board.py
 kifab fab --board kifab_board.py

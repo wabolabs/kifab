@@ -19,7 +19,7 @@ import os
 from pathlib import Path
 
 from ..config import BoardConfig
-from ..sexp import Bare, S, Sym, dump
+from ..sexp import Bare, S, Sym, dump, parse
 from .stackup import make_layers, make_stackup
 
 GENERATOR = "kifab"
@@ -148,9 +148,56 @@ def make_project(cfg: BoardConfig) -> dict:
 
 
 def write(cfg: BoardConfig) -> tuple[Path, Path]:
-    """Write the .kicad_pcb and .kicad_pro. Returns (pcb_path, pro_path)."""
+    """Write a fresh empty .kicad_pcb + .kicad_pro. Returns (pcb_path, pro_path)."""
     cfg.pcb_path.parent.mkdir(parents=True, exist_ok=True)
     cfg.pcb_path.write_text(dump(make_pcb(cfg)) + "\n")
+    pro_path = cfg.pcb_path.with_suffix(".kicad_pro")
+    pro_path.write_text(json.dumps(make_project(cfg), indent=2) + "\n")
+    return cfg.pcb_path, pro_path
+
+
+# ---- stamping geometry onto an existing (e.g. atopile) board --------------
+
+
+def _replace_or_append(root: Sym, head: str, new: Sym) -> None:
+    """Replace the first child named `head` in place; append if absent."""
+    for i, c in enumerate(root.children):
+        if isinstance(c, Sym) and c.head == head:
+            root.children[i] = new
+            return
+    root.children.append(new)
+
+
+def _is_edge_cuts_shape(node) -> bool:
+    if not isinstance(node, Sym) or not node.head.startswith("gr_"):
+        return False
+    layer = node.find("layer")
+    return bool(layer and layer.children and str(layer.children[0]) == "Edge.Cuts")
+
+
+def apply_setup(cfg: BoardConfig) -> tuple[Path, Path]:
+    """Stamp kifab geometry onto an existing populated board (atopile frontend).
+
+    Replaces the board's `layers` + `setup` (stackup, plot params) with kifab's
+    from `BoardConfig`, swaps any existing Edge.Cuts outline for kifab's
+    rectangle, and writes the sibling `.kicad_pro` net classes. Standard KiCad
+    layer IDs are used, so footprint layer references on atopile's board still
+    resolve. Returns (pcb_path, pro_path).
+    """
+    root = parse(cfg.pcb_path.read_text())
+
+    general = root.find("general")
+    if general is not None:
+        _replace_or_append(general, "thickness", S("thickness", cfg.board_thickness))
+
+    _replace_or_append(root, "layers", make_layers(cfg.stackup))
+    _replace_or_append(root, "setup", make_setup(cfg))
+
+    # Drop the existing outline, then add kifab's rectangle.
+    root.children = [c for c in root.children if not _is_edge_cuts_shape(c)]
+    root.children.extend(_edge_cuts(cfg))
+
+    cfg.pcb_path.write_text(dump(root) + "\n")
     pro_path = cfg.pcb_path.with_suffix(".kicad_pro")
     pro_path.write_text(json.dumps(make_project(cfg), indent=2) + "\n")
     return cfg.pcb_path, pro_path

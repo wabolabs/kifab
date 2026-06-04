@@ -1,0 +1,28 @@
+# kifab atopile-frontend sample: a minimal blinky captured in atopile.
+#
+# atopile owns capture here (typed modules, validation, footprint + BOM); kifab
+# takes the resulting populated .kicad_pcb and does placement, freerouting,
+# copper pour, the DRC gate, and fab export.
+#
+# This is a TEMPLATE: atopile's generic-library import paths change between
+# releases, so adjust the imports for your installed atopile version. The kifab
+# integration is independent of which atopile version produced the board.
+
+from "generics/resistors.ato" import Resistor
+from "generics/leds.ato" import LED
+
+module Blinky:
+    signal vcc
+    signal gnd
+
+    r1 = new Resistor
+    r1.value = 330ohm
+    r1.package = "0603"
+
+    led1 = new LED
+    led1.package = "0603"
+
+    # vcc -> R -> LED -> gnd
+    vcc ~ r1.p1
+    r1.p2 ~ led1.anode
+    led1.cathode ~ gnd

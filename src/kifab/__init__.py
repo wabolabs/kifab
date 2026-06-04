@@ -10,6 +10,7 @@ Public API:
 from __future__ import annotations
 
 from .config import (
+    AtopileConfig,
     BoardConfig,
     FabConfig,
     FreeroutingConfig,
@@ -21,6 +22,7 @@ from .pipeline import Pipeline
 from .sch import Root, Sheet, SymbolLibrary
 
 __all__ = [
+    "AtopileConfig",
     "BoardConfig",
     "NetClass",
     "StackupPreset",
